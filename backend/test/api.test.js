@@ -14,6 +14,7 @@ process.env.JWT_SECRET = "test-only-random-secret-with-more-than-32-characters";
 process.env.ADMIN_PASSWORD = "TestAdmin!2026";
 process.env.ADMIN_EMAIL = "admin@worklane.co";
 process.env.EMPLOYEE_PASSWORD = "TestEmployee!2026";
+process.env.DB_LOCK_WAIT_TIMEOUT = "2";
 const { initDb, closeDb, query } = await import("../src/db.js");
 const { seed } = await import("../scripts/seed.js");
 const { app } = await import("../src/app.js");
@@ -331,6 +332,59 @@ test("task CRUD, date validation, filtering and deletion cascade", async () => {
     0,
   );
 });
+test(
+  "task creation returns a prompt conflict under a real MySQL lock and succeeds after release",
+  { skip: process.env.DB_DRIVER !== "mysql", timeout: 15000 },
+  async () => {
+    const mysql = await import("mysql2/promise");
+    const { readFileSync } = await import("node:fs");
+    const locker = await mysql.createConnection({
+      host: process.env.DB_HOST || "127.0.0.1",
+      port: Number(process.env.DB_PORT || 3306),
+      user: process.env.DB_USER || "root",
+      password: process.env.DB_PASSWORD,
+      database: process.env.DB_NAME,
+      ...(process.env.DB_SERVER_PUBLIC_KEY
+        ? { serverPublicKey: readFileSync(process.env.DB_SERVER_PUBLIC_KEY) }
+        : {}),
+    });
+    const body = {
+      title: "Lock regression task",
+      description: "Isolated test",
+      employee_id: 1,
+      priority: "Medium",
+      status: "Pending",
+      due_date: "2027-02-01",
+    };
+    const [before] = await query("SELECT COUNT(*) AS count FROM tasks");
+    try {
+      await locker.beginTransaction();
+      await locker.execute(
+        "SELECT id FROM employees WHERE id=? FOR UPDATE",
+        [1],
+      );
+      const started = performance.now();
+      const blocked = await request("/tasks", admin, "POST", body);
+      assert.equal(blocked.status, 409);
+      assert.match(blocked.data.message, /transaction/i);
+      assert.ok(
+        performance.now() - started < 8000,
+        "The request should not wait for the default 50-second lock timeout.",
+      );
+      const [after] = await query("SELECT COUNT(*) AS count FROM tasks");
+      assert.equal(after.count, before.count);
+    } finally {
+      await locker.rollback();
+      await locker.end();
+    }
+    const retry = await request("/tasks", admin, "POST", body);
+    assert.equal(retry.status, 201);
+    assert.equal(
+      (await request(`/tasks/${retry.data.id}`, admin, "DELETE")).status,
+      204,
+    );
+  },
+);
 test("invalid inputs and SQL injection stay contained", async () => {
   assert.equal((await request("/tasks?page=-1", admin)).status, 400);
   assert.equal((await request("/tasks?sort=malicious", admin)).status, 400);

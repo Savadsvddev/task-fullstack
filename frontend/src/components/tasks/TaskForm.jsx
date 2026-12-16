@@ -1,9 +1,10 @@
 import Modal from "../common/Modal.jsx";
 import Button from "../common/Button.jsx";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { api, send } from "../../services/api.js";
 import { statuses } from "../../constants/tasks.js";
 export default function TaskForm({ task, close, saved }) {
+  const submitting = useRef(false);
   const [assignee, setAssignee] = useState(task?.employee_id || "");
   const [employees, setEmployees] = useState([]),
     [error, setError] = useState(""),
@@ -11,6 +12,7 @@ export default function TaskForm({ task, close, saved }) {
     [loading, setLoading] = useState(true);
   useEffect(() => {
     let active = true;
+    const controller = new AbortController();
     async function load() {
       try {
         let items = [],
@@ -19,9 +21,14 @@ export default function TaskForm({ task, close, saved }) {
         do {
           result = await api(
             `/employees?status=Active&limit=100&page=${page++}`,
+            { signal: controller.signal },
           );
           items.push(...result.items);
-        } while (items.length < result.total);
+        } while (
+          active &&
+          result.items.length > 0 &&
+          items.length < result.total
+        );
         if (active) setEmployees(items);
       } catch (e) {
         if (active) setError(e.message);
@@ -32,22 +39,30 @@ export default function TaskForm({ task, close, saved }) {
     load();
     return () => {
       active = false;
+      controller.abort();
     };
   }, []);
   async function submit(e) {
     e.preventDefault();
+    if (submitting.current) return;
+    submitting.current = true;
     setBusy(true);
     setError("");
     try {
-      await api(
+      const updated = await api(
         task ? `/tasks/${task.id}` : "/tasks",
         send(task ? "PUT" : "POST", Object.fromEntries(new FormData(e.target))),
       );
-      saved(task ? "Task updated." : "Task created.");
+      saved(task ? "Task updated." : "Task created.", {
+        resource: "tasks",
+        item: updated,
+        created: !task,
+      });
       close();
     } catch (e) {
       setError(e.message);
     } finally {
+      submitting.current = false;
       setBusy(false);
     }
   }

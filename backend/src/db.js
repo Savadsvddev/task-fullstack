@@ -2,6 +2,15 @@ import "dotenv/config";
 import fs from "node:fs/promises";
 import { readFileSync } from "node:fs";
 export const sqlite = process.env.DB_DRIVER === "sqlite";
+const lockWaitTimeout = Number(process.env.DB_LOCK_WAIT_TIMEOUT || 3);
+if (
+  !Number.isInteger(lockWaitTimeout) ||
+  lockWaitTimeout < 1 ||
+  lockWaitTimeout > 30
+)
+  throw new Error(
+    "DB_LOCK_WAIT_TIMEOUT must be an integer between 1 and 30 seconds.",
+  );
 let connection;
 let queue = Promise.resolve();
 export async function initDb() {
@@ -58,7 +67,13 @@ export async function transaction(fn) {
     const conn = sqlite ? connection : await connection.getConnection();
     try {
       if (sqlite) conn.exec("BEGIN");
-      else await conn.beginTransaction();
+      else {
+        // Keep external SQL sessions from making writes hang for MySQL's default 50 seconds.
+        await conn.query("SET SESSION innodb_lock_wait_timeout = ?", [
+          lockWaitTimeout,
+        ]);
+        await conn.beginTransaction();
+      }
       const result = await fn((sql, params) => execute(conn, sql, params));
       if (sqlite) conn.exec("COMMIT");
       else await conn.commit();

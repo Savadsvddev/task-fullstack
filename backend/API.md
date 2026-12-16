@@ -74,4 +74,6 @@ Task detail adds `comments: [{"id":1,"comment":"Ready for review.","author":"Oli
 
 ## Errors
 
-All API errors are JSON: `{"message":"A useful explanation."}`. Typical codes: 400 invalid input, 401 missing/invalid session or credentials, 403 admin required, 404 task/employee missing or task not owned, 409 duplicate email, 413 oversized request, 429 login rate limit, 500 unexpected internal error. Password hashes and stack traces are never returned. Login allows 40 attempts per IP per 15 minutes. Tokens expire in eight hours.
+All API errors are JSON: `{"message":"A useful explanation."}`. Typical codes: 400 invalid input, 401 missing/invalid session or credentials, 403 admin required, 404 task/employee missing or task not owned, 409 duplicate email or database write-lock conflict, 413 oversized request, 429 login rate limit, 500 unexpected internal error. Password hashes and stack traces are never returned. Login allows 40 attempts per IP per 15 minutes. Tokens expire in eight hours.
+
+Write transactions wait at most `DB_LOCK_WAIT_TIMEOUT` seconds for MySQL row locks (default 3). A lock timeout or deadlock rolls back the operation and returns 409 with an explanation. No successful task response is sent before its transaction commits. If an external MySQL session has pending employee changes, finish that session's transaction and retry the task request. Foreign keys and active-assignee validation remain enabled.

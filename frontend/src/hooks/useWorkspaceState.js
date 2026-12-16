@@ -133,6 +133,45 @@ export default function useWorkspaceState() {
     );
   }
   function saved(message, change) {
+    if (change?.resource === "tasks" && change.item) {
+      const updated = change.item;
+      if (change.created) {
+        // Show a confirmed new task immediately when the default first page is visible.
+        if (
+          page === 1 &&
+          sort === "newest" &&
+          !filter &&
+          !priority &&
+          !search
+        ) {
+          setResource((previous) =>
+            previous.endpoint === "tasks"
+              ? {
+                  ...previous,
+                  items: [updated, ...previous.items].slice(0, limit),
+                  total: previous.total + 1,
+                }
+              : previous,
+          );
+        }
+        setPage(1);
+        setSort("newest");
+        setFilter("");
+        setPriority("");
+        setSearch("");
+      } else {
+        setResource((previous) =>
+          previous.endpoint === "tasks"
+            ? {
+                ...previous,
+                items: previous.items.map((item) =>
+                  item.id === updated.id ? updated : item,
+                ),
+              }
+            : previous,
+        );
+      }
+    }
     if (change?.resource === "employees" && change.item) {
       if (
         resource.endpoint === "employees" &&
