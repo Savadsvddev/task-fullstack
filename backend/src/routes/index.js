@@ -1,0 +1,14 @@
+import { Router } from "express";
+import authRoutes from "./auth.routes.js";
+import employeeRoutes from "./employees.routes.js";
+import taskRoutes from "./tasks.routes.js";
+import dashboardRoutes from "./dashboard.routes.js";
+import { authenticate } from "../middleware/auth.js";
+const router = Router();
+router.get("/health", (req, res) => res.json({ status: "ok" }));
+router.use("/auth", authRoutes);
+router.use(authenticate);
+router.use("/employees", employeeRoutes);
+router.use("/tasks", taskRoutes);
+router.use("/dashboard", dashboardRoutes);
+export default router;

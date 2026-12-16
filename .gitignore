@@ -1,0 +1,15 @@
+**/node_modules/
+**/dist/
+**/.env
+**/.env.local
+**/*.sqlite
+**/*.sqlite-*
+tmp/
+**/.local-secret
+**/.mysql-data/
+**/.env.*
+!**/.env.example
+**/*.log
+**/*.pem
+**/*.key
+**/*.sql.gz
