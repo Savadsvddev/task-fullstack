@@ -1,9 +1,18 @@
 import { test, after, before } from "node:test";
 import assert from "node:assert/strict";
-process.env.DB_DRIVER = "sqlite";
+process.env.DB_DRIVER =
+  process.env.TEST_DB_DRIVER === "mysql" ? "mysql" : "sqlite";
+if (
+  process.env.DB_DRIVER === "mysql" &&
+  !/^worklane_test_[a-f0-9]{32}$/.test(process.env.DB_NAME || "")
+)
+  throw new Error(
+    "Run npm run test:mysql to create an isolated database. Tests must not use the application database.",
+  );
 process.env.SQLITE_PATH = ":memory:";
 process.env.JWT_SECRET = "test-only-random-secret-with-more-than-32-characters";
 process.env.ADMIN_PASSWORD = "TestAdmin!2026";
+process.env.ADMIN_EMAIL = "admin@worklane.co";
 process.env.EMPLOYEE_PASSWORD = "TestEmployee!2026";
 const { initDb, closeDb, query } = await import("../src/db.js");
 const { seed } = await import("../scripts/seed.js");
@@ -44,6 +53,21 @@ after(async () => {
 test("anonymous and forged-token requests are rejected", async () => {
   assert.equal((await request("/tasks")).status, 401);
   assert.equal((await request("/employees", "made-up-token")).status, 401);
+});
+test("seeding an existing database skips safely without requiring new seed passwords", async () => {
+  const [before] = await query("SELECT COUNT(*) AS count FROM users");
+  const adminPassword = process.env.ADMIN_PASSWORD,
+    employeePassword = process.env.EMPLOYEE_PASSWORD;
+  delete process.env.ADMIN_PASSWORD;
+  delete process.env.EMPLOYEE_PASSWORD;
+  try {
+    await seed();
+  } finally {
+    process.env.ADMIN_PASSWORD = adminPassword;
+    process.env.EMPLOYEE_PASSWORD = employeePassword;
+  }
+  const [after] = await query("SELECT COUNT(*) AS count FROM users");
+  assert.equal(after.count, before.count);
 });
 test("removed registration routes cannot create accounts", async () => {
   const [before] = await query("SELECT COUNT(*) AS count FROM users");

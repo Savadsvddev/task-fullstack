@@ -10,22 +10,10 @@ export async function initDb() {
     connection = new DatabaseSync(process.env.SQLITE_PATH || "worklane.sqlite");
     connection.exec("PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL;");
     const schema = await fs.readFile(
-      new URL("../schema.sql", import.meta.url),
+      new URL("../schema.sqlite.sql", import.meta.url),
       "utf8",
     );
-    const tables = schema
-      .slice(schema.indexOf("CREATE TABLE"))
-      .replaceAll(
-        "INT PRIMARY KEY AUTO_INCREMENT",
-        "INTEGER PRIMARY KEY AUTOINCREMENT",
-      )
-      .replaceAll(
-        "TIMESTAMP DEFAULT CURRENT_TIMESTAMP",
-        "TEXT DEFAULT CURRENT_TIMESTAMP",
-      )
-      .replaceAll(" DATE ", " TEXT ")
-      .replace(/,\s*INDEX [^\n]+/g, "");
-    connection.exec(tables);
+    connection.exec(schema);
   } else {
     const mysql = await import("mysql2/promise");
     connection = mysql.createPool({

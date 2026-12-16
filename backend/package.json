@@ -10,6 +10,7 @@
     "demo": "node scripts/demo.js",
     "local": "node scripts/local.js",
     "test": "node --test --test-concurrency=1",
+    "test:mysql": "node scripts/run-mysql-tests.js",
     "db:init": "node scripts/init-db.js"
   },
   "dependencies": {

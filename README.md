@@ -1,157 +1,270 @@
-# Worklane — Employee & Task Management
+# Worklane - Employee and Task Management
 
-A complete React frontend and Express REST API based on the supplied machine coding brief. Both roles use the same frontend. The backend derives `type: admin | employee` from the database after verifying a JWT; client-supplied types and user IDs never grant permissions.
+React frontend and Express REST API with MySQL, JWT authentication, bcrypt password hashing, and admin/employee access. Both roles use one frontend. The backend reads the verified user's role and identity from the database on every protected request.
 
-## Structure
+Repository: [Savadsvddev/task-fullstack](https://github.com/Savadsvddev/task-fullstack).
 
-```text
-frontend/src/
-  App.jsx                  Router and authentication provider only
-  routes/                  URL definitions and admin/employee route guards
-  pages/                   Login, dashboard, employees and task screens
-  layouts/                 Shared authenticated workspace layout
-  components/
-    common/                Buttons, avatars, badges, dialogs and pagination
-    layout/                Sidebar, header, footer and workspace dialogs
-    dashboard/             Dashboard overview and trend chart
-    employees/             Employee form
-    tasks/                 Task list, form and details with Update status button
-    tables/                Shared directory controls and table rendering
-  context/                 Authentication and workspace providers
-  hooks/                   Workspace fetching, filters and UI state
-  services/                API client
-  constants/               Task statuses and avatar colors
-  utils/                   Formatting helpers
-  styles/                  Global and application styles
-backend/src/
-  app.js                   Express setup and middleware registration
-  server.js                Database connection and server startup
-  routes/                  Auth, employees, tasks, dashboard and route registry
-  controllers/             Endpoint request handlers
-  middleware/              Authentication, admin checks and error handling
-  repositories/            Shared SQL projections
-  utils/                   Validation and pagination helpers
-  db.js                    MySQL/SQLite query and transaction adapter
-backend/scripts/           Database initialization, seeds and local startup
-backend/test/              API integration tests
-```
-
-Frontend URLs are `/login`, `/admin/dashboard`, `/admin/employees`, `/admin/tasks`, and `/employee/tasks`. Admin/employee guards protect direct navigation and refreshes. `routes/routeConfig.js` contains the URL and role mapping, and `routes/AppRoutes.jsx` renders it. API URLs remain unchanged; controllers and route declarations are now separate files.
-
-## MySQL configured on this computer
-
-For normal use, run **`start-project.cmd`** from the project folder. It reuses running servers, starts missing MySQL/API/frontend processes in separate Command Prompt windows, and verifies the frontend can reach `/api/health`. Keep those windows open while using the app. `start-backend.cmd` starts just the MySQL-backed API; `start-frontend.cmd` starts just the frontend. This avoids running only the frontend and getting a 503 at login.
-
-MySQL 8.4 is initialized locally at `127.0.0.1:3306`; its database is `worklane`, and the username is `root`. The requested password is stored in the ignored `backend/.env`. The existing SQLite project records were copied to MySQL without changing the originals. No seed is necessary for this configured database.
-
-Server data lives in `%LOCALAPPDATA%\Worklane\mysql-data`, outside OneDrive. Use `start-mysql.cmd` from the project folder if the server is stopped. Use `connect-mysql.cmd` to open the MySQL command line; it prompts for your password. Workbench uses the same host, port, username and password.
-
-To use this MySQL database in the app, stop the demo backend with Ctrl+C, then run `npm run dev` in `backend`. Keep the frontend running in its own terminal. `npm run demo` intentionally continues to use SQLite.
-
-The backend pins this local server's authentication public key through `DB_SERVER_PUBLIC_KEY` in `.env`. If moving the database to another machine, update this path to that server's trusted public key or configure verified TLS for its connection.
-
-## Run the local demo in Windows Command Prompt
-
-Open two Command Prompt windows. Keep both running while using the app.
-
-First window (backend):
-
-You can also run `start-demo-backend.cmd` from the project folder to start this backend. Keep that Command Prompt window open while using the frontend.
-
-```bat
-cd /d "C:\Users\HP\OneDrive\Desktop\work\task\admin\backend"
-npm run demo
-```
-
-Second window (frontend):
-
-```bat
-cd /d "C:\Users\HP\OneDrive\Desktop\work\task\admin\frontend"
-set "VITE_DEMO_MODE=true"
-npm run dev
-```
-
-Open http://127.0.0.1:5173. Choose an admin or employee demo account and click Sign in. To stop the app, press Ctrl+C in each window. If npm asks `Terminate batch job (Y/N)?`, enter `Y`.
-
-If Vite reports `Found another Vite dev process`, the frontend is already running in another terminal. Use its displayed URL, or stop that terminal with Ctrl+C before starting it again. Run npm commands inside `frontend` or `backend`; the parent `admin` folder has no package.json. No lock bypass is needed.
-
-These commands use the explicit local SQLite demo. For the assessment's MySQL configuration, follow the MySQL setup section below and use `npm run dev` in the backend instead.
-
-If `/api/auth/login` fails with 502/503 and the frontend terminal says `ECONNREFUSED 127.0.0.1:4000`, the frontend cannot connect to the backend. Start the backend using the first command above (or the launcher), and check `http://127.0.0.1:5173/api/health` returns `{"status":"ok"}`. For MySQL mode, fix any `.env` or database startup errors shown in the backend terminal. A running frontend alone cannot authenticate users.
+**Assessment status:** the core management and authorization features are implemented. Task comments are supported by the database and API, but their UI was removed at the user's request. This is a remaining difference from the PDF's required task details/comments screen. See [the requirement review](ASSESSMENT_REVIEW.md) for the full comparison.
 
 ## Requirements
 
 - Node.js 24 LTS and npm.
-- MySQL 8.0.16+ running locally (CHECK constraints are enforced on this version and later).
-- Two terminal windows for development.
+- MySQL Server 8.0.16+ (8.4 is used for this project). Installing Workbench alone does not install or start the database server.
+- Git and two terminal windows for the backend and frontend.
 
-## MySQL setup (the assessment configuration)
+Use MySQL for the assessment. The separate SQLite demo is only a convenient local preview.
 
-1. In `backend`, run `npm ci`.
-2. Copy `backend/.env.example` to `backend/.env`. In PowerShell, from the backend directory: `Copy-Item .env.example .env`.
-3. Set the MySQL host, port, username, password and database name. Set a random JWT secret of at least 32 characters. To generate one: `node -e "console.log(require('node:crypto').randomBytes(48).toString('hex'))"`.
-4. Set `ADMIN_PASSWORD` and `EMPLOYEE_PASSWORD` to strong passwords of at least 10 characters. These are used only by the explicit seed command. Do not commit `.env`.
-5. Run `npm run db:init` to create the database and tables, then `npm run seed`. The configured MySQL user needs database/table creation privileges for initialization. The schema is also provided in `backend/schema.sql` for manual import using MySQL Workbench.
-6. Run `npm run dev` in `backend`. The API starts at `http://localhost:4000`.
-7. In a second terminal, enter `frontend`, run `npm ci`, then `npm run dev`.
-8. Open **http://127.0.0.1:5173**. Sign in with `ADMIN_EMAIL` (default `admin@worklane.co`) and your `ADMIN_PASSWORD`. Employees such as `olivia@worklane.co` use the seeded `EMPLOYEE_PASSWORD`.
+## Fresh installation with MySQL
 
-The seed creates one administrator, 12 employees (10 active), 36 tasks, and an example comment. It skips a nonempty users table and never overwrites existing records. New employee passwords are set by the admin in the create form; employee profile edits can optionally reset the password.
+These commands are for **Windows Command Prompt (CMD)**. Start MySQL Server before initializing the project.
 
-## Immediate local preview (optional, separate from MySQL)
+### 1. Clone the repository and install packages
 
-To try the interface without setting up a database, `cd backend`, run `npm ci`, then `npm run demo`. This explicitly selects SQLite, generates an ephemeral JWT secret, seeds a local `worklane.sqlite` file, and listens only on loopback. MySQL is still the default for normal startup.
+```bat
+git clone https://github.com/Savadsvddev/task-fullstack.git
+cd task-fullstack
+npm --prefix backend ci
+npm --prefix frontend ci
+```
 
-In `frontend`, run `npm ci`, then copy `.env.example` to `.env.local` and set `VITE_DEMO_MODE=true` to show the demo account buttons. Run `npm run dev`.
+### 2. Configure the backend
 
-| Role | Email | Local demo password |
+```bat
+cd backend
+copy .env.example .env
+```
+
+Edit `backend/.env` before continuing:
+
+| Variable | Purpose |
+| --- | --- |
+| `PORT` | API port, default `4000` |
+| `FRONTEND_ORIGIN` | Frontend origin, normally `http://127.0.0.1:5173` |
+| `DB_DRIVER` | `mysql` for the assessment |
+| `DB_HOST`, `DB_PORT` | MySQL host and port, normally `127.0.0.1:3306` |
+| `DB_USER`, `DB_PASSWORD` | Your MySQL account and its installation password |
+| `DB_NAME` | Database name, default `worklane` |
+| `DB_SERVER_PUBLIC_KEY` | Optional absolute path to your MySQL server's trusted RSA public key |
+| `JWT_SECRET` | A random secret of at least 32 characters |
+| `ADMIN_NAME`, `ADMIN_EMAIL` | Initial administrator's display name and login email |
+| `ADMIN_PASSWORD` | Initial administrator's password, at least 10 characters |
+| `EMPLOYEE_PASSWORD` | Initial password for seeded sample employees, at least 10 characters |
+
+Generate a JWT secret and paste its output into `JWT_SECRET`:
+
+```bat
+node -e "console.log(require('node:crypto').randomBytes(48).toString('hex'))"
+```
+
+The example files contain placeholders. Replace them with your own values. Do not commit `.env`, database contents, or private keys. The MySQL password and application login passwords are separate credentials. For MySQL installations using `caching_sha2_password`, set `DB_SERVER_PUBLIC_KEY` to the trusted server public-key file if the driver requests it. See [database setup](backend/DATABASE.md) for details.
+
+### 3. Initialize the database and seed data
+
+Run these from `backend`:
+
+```bat
+npm run db:init
+npm run seed
+```
+
+`db:init` creates the database and tables using [backend/schema.sql](backend/schema.sql). `seed` creates:
+
+- One active admin using `ADMIN_NAME`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD` from `.env`.
+- Twelve sample employees: ten active and two inactive.
+- Thirty-six tasks with assignees, priorities, statuses, and due dates.
+- One sample task comment, accessible through the comment API.
+
+Employee examples include `olivia@worklane.co` and `phoenix@worklane.co`; their initial password is `EMPLOYEE_PASSWORD` from `.env`. Passwords are stored as bcrypt hashes.
+
+The seed **skips a database that already contains users**. It does not reset passwords, overwrite records, or append another copy of the sample data. Changing `ADMIN_EMAIL` or `ADMIN_PASSWORD` later does not change an existing account. No public admin signup page is provided.
+
+### 4. Start the backend
+
+In the same backend terminal:
+
+```bat
+npm run dev
+```
+
+The API listens at `http://127.0.0.1:4000`. Keep this terminal open. Use `npm start` to run without watch mode.
+
+### 5. Start the frontend
+
+Open a second CMD window in the cloned project:
+
+```bat
+cd frontend
+npm run dev
+```
+
+Open **http://127.0.0.1:5173/login**. Sign in with the `ADMIN_EMAIL` and `ADMIN_PASSWORD` used during the first seed. New employee accounts are created from **Employees -> Add employee**.
+
+The frontend uses `/api` by default, and Vite proxies it to port 4000. For a different API host, copy `frontend/.env.example` to `.env.local`, set `VITE_API_URL` to that host's `/api` URL, and set the matching `FRONTEND_ORIGIN` in the backend. Restart the relevant server after environment changes.
+
+## MySQL schema and manual import
+
+[backend/schema.sql](backend/schema.sql) is the submission-ready MySQL schema, with all four tables, primary/foreign keys, unique email, role/status/priority checks, InnoDB storage, and indexes. It contains **no user data, passwords, or password hashes**.
+
+The recommended import is `npm run db:init`; it honors the configured `DB_NAME`. For manual import from CMD inside `backend`, use:
+
+```bat
+mysql -h 127.0.0.1 -P 3306 -u root -p < schema.sql
+```
+
+Alternatively, open `schema.sql` in MySQL Workbench and execute the full script. The manual script creates/selects `worklane`. Then run `npm run seed` from `backend` to add sample data.
+
+To inspect the database:
+
+```sql
+USE worklane;
+SHOW TABLES;
+DESCRIBE users;
+SELECT id, name, email, type, status FROM users;
+SELECT * FROM employees;
+SELECT * FROM tasks;
+```
+
+`CREATE TABLE IF NOT EXISTS` preserves existing tables. It does not migrate old table definitions or add new indexes to tables that already exist. See [backend/DATABASE.md](backend/DATABASE.md) for the relationships, indexes, and import behavior.
+
+## Features and role access
+
+| Feature | Admin | Employee |
 | --- | --- | --- |
-| Admin | admin@worklane.co | WorklaneDemo!2026 |
-| Employee | olivia@worklane.co | WorklaneDemo!2026 |
+| Login/logout and current-user session | Yes | Yes |
+| Dashboard employee/task counts | Yes | No |
+| Employee create/edit/activate/deactivate | Yes | No |
+| Employee name/email search and status filtering | Yes | No |
+| Task create/edit/assign/delete | Yes | No |
+| Task list, search, filtering and pagination | All tasks | Own assigned tasks only |
+| Task details and status changes | All tasks | Own assigned tasks only |
+| Task comment API | All tasks | Own assigned tasks only |
+| Task comments UI | Removed by request | Removed by request |
 
-Those credentials are **only for the explicit local demo**. Keep demo mode off for assessment MySQL setup and deployment. Restarting the demo invalidates old tokens. If you seeded the demo previously with other passwords, it preserves those passwords.
+Task statuses are `Pending`, `In Progress`, and `Completed`. Priorities are `Low`, `Medium`, and `High`. Selecting a new task status only changes the form: click **Update status** to save it. Closing without clicking discards that selection.
 
-## Features and criteria
+Inactive employees cannot sign in or receive new task assignments. Their existing tasks and comments are preserved. A direct **Activate** action updates only account status. Employee lists load independently of dashboard requests, and obsolete filter requests are canceled.
 
-- **Authentication:** email/password login, bcrypt cost 12, expiring HS256 JWTs, protected current-user endpoint, active-account checks on every request, login rate limiting, sign out.
-- **Admin:** live dashboard counts, task status distribution, due-date trends, recent tasks and task focus; paginated employee directory; employee create/edit/deactivate; task create/edit/assign/delete.
-- **Employee:** only own assignments returned by the API; search/filter/pagination; own-task details and status updates. Select a new status, then click **Update status** to save it. Closing the task without clicking the button discards the selection. This explicit save flow also applies to admin task details. No admin endpoints are available to employees.
-- **Employees:** name, unique email, phone, department and account status; name/email search and status filtering.
-- Inactive employees have a direct **Activate** action. Status-only changes use a dedicated PATCH request, and the table applies the confirmed response immediately. Employee lists do not wait for dashboard requests; obsolete list requests are canceled when filters change.
-- **Tasks:** title, description, active assignee, due date, Low/Medium/High priority, Pending/In Progress/Completed status; search, status/priority filters, newest/due-date/priority sorting.
-- **Data integrity:** parameterized SQL, foreign keys, unique email, indexes, transactions for related writes, server validation, consistent error messages and no returned password hashes.
-- **Interface:** responsive login/dashboard/directory/tasks screens, reusable form/table/dialog components, native form validation, loading/error/empty/success states, accessible modal focus behavior, and current-page CSV export for admins.
+## Token management
+
+- Login checks the saved bcrypt password hash and issues an HS256 JWT valid for eight hours.
+- `pages/LoginPage.jsx` saves the token as `worklane_token` in tab-scoped `sessionStorage`.
+- `services/api.js` attaches it as `Authorization: Bearer <token>` on protected requests.
+- `context/AuthContext.jsx` restores the session with `/api/auth/me` and removes the token on logout or a protected-request 401.
+- Backend middleware verifies the signature/expiry and reloads the active account and role from MySQL. Task controllers additionally check ownership.
+- There are no refresh tokens or token denylist. Logout clears this tab's token. A previously copied token remains usable until expiry unless the account is deactivated. Password changes do not revoke existing tokens.
+
+## Folder structure and routes
+
+```text
+frontend/
+  src/
+    App.jsx                 Router and authentication provider
+    routes/                 URL definitions and role guards
+    pages/                  Login, dashboard, employee and task screens
+    layouts/                Shared workspace layout
+    components/             Common, layout, dashboard, employee and task UI
+    context/                Auth and workspace providers
+    hooks/                  Fetching, filters and mutation state
+    services/               API client
+    constants/              Task statuses and avatar colors
+    utils/                  Formatting helpers
+    styles/                 Global and application CSS
+backend/
+  src/
+    app.js                  Express setup
+    server.js               Database connection and server startup
+    routes/                 Endpoint declarations
+    controllers/            Request handlers and business rules
+    middleware/             JWT, admin authorization and error handling
+    repositories/           Shared SQL projections
+    utils/                  Server validation and pagination
+    db.js                   Query/transaction adapter
+  scripts/                  Database init, seeds, local startup and MySQL tests
+  test/                     API integration suite
+  schema.sql                Canonical MySQL schema
+  schema.sqlite.sql         Optional SQLite preview/test schema
+  API.md                    Routes, requests, responses and status codes
+  DATABASE.md               Schema relationships and import instructions
+```
+
+Frontend routes: `/login`, `/admin/dashboard`, `/admin/employees`, `/admin/tasks`, `/employee/tasks`. Direct navigation is checked by role guards. Backend permissions remain authoritative regardless of browser state.
 
 ## Verification
 
-```text
-cd backend
-npm test
+Run from the project root:
 
-cd ../frontend
-npm run lint
-npm run build
+```bat
+npm --prefix backend test
+npm --prefix backend run test:mysql
+npm --prefix frontend run lint
+npm --prefix frontend run build
 ```
 
-API integration tests use an isolated in-memory SQLite database and real HTTP requests. They cover authentication, inactive accounts, protected roles, cross-employee read/update/comment denial, task/employee CRUD, duplicate email, invalid assignments, filtering, pagination, date validation, deletion cascade, and dashboard consistency. MySQL uses the same parameterized repository functions and a separate supplied schema; run the MySQL setup above to validate against your actual server.
+`npm test` uses isolated in-memory SQLite. `npm run test:mysql` runs the same API suite against an isolated MySQL database created from the submitted `schema.sql`, then removes that test database. It requires a running MySQL server, valid `.env` connection details, and permission to create/drop databases. It does **not** run against or modify the configured application database.
 
-## API and deployment
+The suite covers missing/forged sessions, inactive logins, backend roles, cross-employee task access, comments ownership, CRUD, duplicate email, assignment rules, status-only activation, server validation, SQL filtering/pagination, deletion cascade, dashboard counts, and safe repeated seeding. It does not automate all browser interactions or all viewport sizes.
 
-See [backend/API.md](backend/API.md) for routes, authorization, bodies and response examples. API URL defaults to `/api`; Vite proxies it to port 4000 during development. For another backend host, set `VITE_API_URL` in the frontend environment and set `FRONTEND_ORIGIN` in the backend. Build the frontend with `npm run build`, serve `frontend/dist`, and proxy `/api` to the backend using HTTPS in deployment. Restart Vite after changing frontend environment variables. Use `npm start` for the API.
+Build output is in `frontend/dist`. For deployment, serve that directory, proxy `/api` to the backend, and use HTTPS. The backend binds to loopback by default. API details are in [backend/API.md](backend/API.md).
 
-## Decisions and limitations
+## Optional local demo without MySQL
 
-- Task conversations and comment controls are removed from both role interfaces. Existing comments and the comment API remain available for compatibility; the interface no longer displays or sends them.
+In the backend terminal:
 
-- Employee deletion is soft deactivation; old tasks/comments remain. Inactive users cannot log in or receive new assignments. Existing tasks may retain an inactive assignee until an admin reassigns them.
-- Task deletion permanently deletes associated comments, after an explicit UI confirmation.
-- JWTs live in tab-scoped `sessionStorage`, never in URLs. Sign out removes the token; there is no server token denylist, so previously copied tokens remain valid until expiration. A deactivated account is immediately blocked, including existing tokens. Password resets do not revoke existing tokens.
-- Public registration is not available. The initial admin is provisioned by the seed command; employee accounts are created by admins. Password recovery, email delivery, refresh tokens, and department administration are not implemented. Notifications provide navigation rather than a separate real-time notification service.
-- The dashboard trend groups current task records by due date; it is not a historical status-change audit. The optional audit-log challenge is not implemented. CSV exports the current visible page.
-- Local demo and integration tests use SQLite for convenient verification. Assessment/normal application startup uses MySQL. Do not use local demo credentials for a real deployment.
+```bat
+cd backend
+npm ci
+npm run demo
+```
 
-No credentials or API secrets are committed. `.env.example` files contain placeholders; known demo credentials are confined to the explicit local demo command.
-#   t a s k - f u l l s t a c k  
- 
-#   t a s k - f u l l s t a c k  
- 
+In a separate frontend terminal:
+
+```bat
+cd frontend
+npm ci
+set "VITE_DEMO_MODE=true"
+npm run dev
+```
+
+The explicit demo uses `backend/worklane.sqlite` and creates sample accounts only if that database is empty:
+
+| Role | Email | Local demo password |
+| --- | --- | --- |
+| Admin | `admin@worklane.co` | `WorklaneDemo!2026` |
+| Employee | `olivia@worklane.co` | `WorklaneDemo!2026` |
+
+These known credentials are for the local demo only. Existing database accounts are not overwritten. `npm run demo` always selects SQLite, even if `.env` selects MySQL. Do not use this mode or these credentials for the MySQL assessment setup or deployment.
+
+`npm run local` opens the separate persistent `worklane.local.sqlite` database without seeding it. It is intended for previously provisioned local accounts, not a fresh install. Its generated token secret is kept in the ignored `.local-secret` file if `.env` does not supply one.
+
+## Windows launchers for an already configured machine
+
+- `start-project.cmd`: checks MySQL, API and frontend, opens missing services in separate CMD windows, and verifies the frontend proxy.
+- `start-backend.cmd`: runs the MySQL-backed API.
+- `start-frontend.cmd`: runs Vite.
+- `start-demo-backend.cmd`: starts the separate SQLite demo API.
+- `connect-mysql.cmd`: opens the MySQL command line and prompts for the password.
+- `start-mysql.cmd`: starts the local MySQL 8.4 instance at `%LOCALAPPDATA%\Worklane\mysql-data` if not already running.
+
+The MySQL launchers expect binaries at `C:\Program Files\MySQL\MySQL Server 8.4`. They do not install MySQL or initialize a new data directory. On a fresh machine, use the setup steps above and your installed MySQL service, or adjust the launchers to your installation.
+
+Keep service windows open while using the app. Stop each with Ctrl+C and answer `Y` if CMD asks to terminate the batch job. The parent repository folder has no `package.json`; run package commands inside the correct folder or use `npm --prefix` as shown above.
+
+## Troubleshooting
+
+- **Login returns 502/503:** open `http://127.0.0.1:5173/api/health`. If it fails and Vite reports `ECONNREFUSED 127.0.0.1:4000`, start the backend and read its startup errors. A running frontend alone cannot authenticate users.
+- **Login returns 401 after changing `.env.example`:** example files are not loaded. `.env` supplies configuration, and existing credentials are read from the database. Reseeding does not replace them.
+- **Another Vite process/port in use:** use the existing frontend URL or stop its terminal before restarting. No lock bypass is needed.
+- **MySQL public-key error:** set `DB_SERVER_PUBLIC_KEY` to the trusted `public_key.pem` generated by your own server. The project does not enable unverified public-key retrieval.
+- **Employee edits are slow:** pending transactions in a MySQL CMD/Workbench session can hold row locks. Finish the transaction in that same session: use `COMMIT` if its changes are intended, or `ROLLBACK` to discard them. Account activation has a dedicated update path that avoids rewriting profile data.
+- **`mysql` is not recognized:** add your MySQL `bin` directory to PATH or invoke its `mysql.exe` using the full installation path.
+
+## Decisions and remaining limitations
+
+- Required task comments UI is absent by request, although authorized comment endpoints and storage remain. This is the known base-assessment gap.
+- Public registration is absent. Admin provisioning uses the seed command, and admins create employee accounts.
+- Employee deletion is soft deactivation. Task deletion permanently removes the task and cascades its comments after UI confirmation.
+- The user role column is named `type`, and task assignment is named `employee_id`. These implement the same relationships as the brief's suggested `role` and `assigned_to` names. Employee name/email/status/creation date live in the linked user record.
+- There is no historical task-change audit log. Dashboard trends group current tasks by due date. Audit logging is an optional challenge in the brief.
+- Sorting by due date/priority, transactions and API integration tests are included. CSV export covers the currently displayed page.
+- Password recovery, email delivery, refresh tokens and department administration are not implemented.
+- Real credentials, JWT secrets, data files, node_modules and build output are excluded from Git. The schema is structure-only, and example configurations use placeholders.

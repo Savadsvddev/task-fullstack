@@ -3,6 +3,13 @@ import bcrypt from "bcryptjs";
 import { pathToFileURL } from "node:url";
 import { initDb, query, transaction, closeDb } from "../src/db.js";
 export async function seed() {
+  const [{ count }] = await query("SELECT COUNT(*) AS count FROM users");
+  if (Number(count)) {
+    console.log(
+      "Database already contains users. Seed skipped; existing data is preserved.",
+    );
+    return;
+  }
   const password = process.env.ADMIN_PASSWORD,
     employeePassword = process.env.EMPLOYEE_PASSWORD;
   if (
@@ -14,13 +21,6 @@ export async function seed() {
     throw new Error(
       "Set ADMIN_PASSWORD and EMPLOYEE_PASSWORD (at least 10 characters) before seeding.",
     );
-  const [{ count }] = await query("SELECT COUNT(*) AS count FROM users");
-  if (Number(count)) {
-    console.log(
-      "Database already contains users. Seed skipped; existing data is preserved.",
-    );
-    return;
-  }
   const [adminHash, employeeHash] = await Promise.all([
     bcrypt.hash(password, 12),
     bcrypt.hash(employeePassword, 12),
